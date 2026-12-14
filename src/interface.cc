@@ -269,13 +269,23 @@ void Polyhedral::modelSection() {
     bool changed = ImGui::Checkbox("One patch mode", &display_.onePatch);
     int selected = int(display_.face) + 1;
     const int faces = std::max(int(design.faces.size()), 1);
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
-    if (ImGui::InputInt("Selected patch", &selected)) {
-      display_.face = std::size_t(std::clamp(selected, 1, faces) - 1);
-      changed = true;
-    }
+    // A number field and two buttons that step by exactly one per click.
+    // (Not ImGui's own step buttons: they repeat while held, by the time
+    // that has passed — and here no frame is drawn while nothing happens, so
+    // one click that is held a moment counts as many.)
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 3.5f);
+    if (ImGui::InputInt("##patch", &selected, 0, 0)) changed = true;
     ImGui::SetItemTooltip("The face (counted from 1) that one patch mode shows,\nwhose domain the Domain window shows,\n"
                           "and whose ribbons File > Export writes");
+    const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+    const ImVec2 square{ImGui::GetFrameHeight(), ImGui::GetFrameHeight()};
+    ImGui::SameLine(0, spacing);
+    if (ImGui::Button("-##patch", square)) { --selected; changed = true; }
+    ImGui::SameLine(0, spacing);
+    if (ImGui::Button("+##patch", square)) { ++selected; changed = true; }
+    ImGui::SameLine(0, spacing);
+    ImGui::TextUnformatted("Selected patch");
+    if (changed) display_.face = std::size_t(std::clamp(selected, 1, faces) - 1);
     if (changed) applyDisplay();
   }
   if (!pending_.empty())
