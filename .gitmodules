@@ -1,0 +1,21 @@
+[submodule "extern/applet-framework"]
+	path = extern/applet-framework
+	url = https://github.com/VaitkusM/applet-framework
+[submodule "extern/libcdgbs"]
+	path = extern/libcdgbs
+	url = https://github.com/VaitkusM/libcdgbs
+[submodule "extern/libgeom"]
+	path = extern/libgeom
+	url = https://github.com/salvipeter/libgeom
+[submodule "extern/OpenMesh"]
+	path = extern/OpenMesh
+	url = https://www.graphics.rwth-aachen.de:9000/OpenMesh/OpenMesh.git
+[submodule "extern/triangle"]
+	path = extern/triangle
+	url = https://github.com/libigl/triangle
+[submodule "extern/s7"]
+	path = extern/s7
+	url = https://cm-gitlab.stanford.edu/bil/s7.git
+[submodule "extern/libcdgbs-reference"]
+	path = extern/libcdgbs-reference
+	url = https://github.com/VaitkusM/libcdgbs

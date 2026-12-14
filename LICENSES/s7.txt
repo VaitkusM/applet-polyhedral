@@ -1,0 +1,7 @@
+s7 — a Scheme interpreter
+https://ccrma.stanford.edu/software/s7/  (extern/s7, from https://cm-gitlab.stanford.edu/bil/s7), by Bill Schottstaedt
+
+The interpreter that runs the construction.  A few definitions of its r7rs.scm
+are part of polycore/src/scheme_prelude.hh.  Its LICENSE file:
+
+0-clause BSD

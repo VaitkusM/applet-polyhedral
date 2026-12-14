@@ -1,0 +1,37 @@
+# The cases of polycore/tests/reference.txt: one variant of the shape
+# parameters per line,
+#
+#   name  models  parameter=value ...
+#
+# `models` is `all` (every file in data/models) or `some` (the models listed
+# after `some:` below).  Parameters that are not given keep their defaults
+# (fullness 0.7, both shrinks on, tangent-scale 4/3, midvector-scale 1,
+# direction-blend-type magic, cubic-cross-degree? #t, edge-based-offsets? #f).
+# Values are Scheme literals; numbers are read as floats.
+some: cube tetra bogre trebol teaser torus letter-a wheel C kanna elretolt-otszog-lyukkal loop_toroidal_test_mod_with_holes csillag hourglass cube-split
+default all
+none some direction-blend-type=none
+cubic some direction-blend-type=cubic
+cubic-simple some direction-blend-type=cubic-simple
+cubic-no-alpha some direction-blend-type=cubic-no-alpha
+cubic-tomi-simple some direction-blend-type=cubic-tomi-simple
+cubic-peti-simple some direction-blend-type=cubic-peti-simple
+cubic-linear some direction-blend-type=cubic-linear
+cubic-linear-c0 some direction-blend-type=cubic-linear-c0
+quartic-simple some direction-blend-type=quartic-simple
+quartic-no-alpha some direction-blend-type=quartic-no-alpha
+quartic-tomi-simple some direction-blend-type=quartic-tomi-simple
+quartic-tomi-no-alpha some direction-blend-type=quartic-tomi-no-alpha
+quintic some direction-blend-type=quintic
+quintic-tomi some direction-blend-type=quintic-tomi
+edge-based some edge-based-offsets?=#t
+no-shrink some shrink-inwards?=#f shrink-outwards?=#f
+shrink-inwards-only some shrink-outwards?=#f
+shrink-outwards-only some shrink-inwards?=#f
+fullness-0.3 some fullness=0.3
+fullness-0.95 some fullness=0.95
+tangent-scale-1 some tangent-scale=1.0
+cubic-midvector-2 some direction-blend-type=cubic midvector-scale=2.0
+quartic-midvector-0.5 some direction-blend-type=quartic-no-alpha midvector-scale=0.5
+quartic-own-degree some direction-blend-type=quartic-no-alpha cubic-cross-degree?=#f
+quintic-own-degree some direction-blend-type=quintic cubic-cross-degree?=#f

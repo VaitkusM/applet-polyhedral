@@ -1,0 +1,12 @@
+libcdgbs — Curved Domain Generalized B-Spline patches
+https://github.com/VaitkusM/libcdgbs, by Márton Vaitkus
+(two commits of it: extern/libcdgbs and extern/libcdgbs-reference)
+
+The README of libcdgbs says, under "License":
+
+    MIT License. See [LICENSE](LICENSE) for full details.
+
+At the commits used here the repository contains NO LICENSE file, so
+there is no licence text to reproduce and none is given here.  Until the file
+is added upstream, the README's statement is the only licence notice of
+libcdgbs.

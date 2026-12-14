@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Embedding demo: this page hosts the applet next to it (index.html) twice,
+  through embed.js, and drives one of them with commands.  It is copied into
+  the applet's site by `FILES` in CMakeLists.txt; docs/embedding.md explains
+  every piece.  On a real host page the two addresses below would be absolute:
+  https://vaitkusm.github.io/applet-polyhedral/embed.js and .../?embed.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polyhedral design: embedding the applet</title>
+  <style>
+    body { max-width: 46em; margin: 2em auto; padding: 0 1em; font: 16px/1.5 system-ui, sans-serif; }
+    .af-applet { width: 100%; aspect-ratio: 16 / 10; margin: 1em 0; }
+    label { margin-right: 1em; white-space: nowrap; }
+  </style>
+  <script type="module" src="./embed.js"></script>
+</head>
+<body>
+  <h1>Polyhedral design, embedded</h1>
+  <p>
+    Both pictures below are live applets. The wheel scrolls this page even
+    while the pointer is over one of them; click into an applet and the wheel
+    zooms it instead, until you click elsewhere or press Escape.
+  </p>
+
+  <h2>Driven by the page</h2>
+  <p>
+    The controls below are ordinary HTML; they call the applet's commands
+    (<code>design.set</code>, <code>display.set</code>, <code>style.set</code>).
+  </p>
+  <div class="af-applet" id="first" data-src="./?embed&amp;model=trebol.obj" data-autoload></div>
+  <p>
+    <label>Fullness <input id="fullness" type="range" min="0.2" max="0.9" step="0.05" value="0.7"></label>
+    <label><input id="ribbons" type="checkbox"> ribbons</label>
+    <label><input id="curvature" type="checkbox"> mean curvature</label>
+    <output id="answer"></output>
+  </p>
+
+  <h2>Loaded on click</h2>
+  <p>
+    Until it is clicked this one is only an image, which keeps pages with many
+    demos light. Its address names the model: <code>?embed&amp;model=bogre.obj</code>.
+  </p>
+  <div class="af-applet" id="second" data-src="./?embed&amp;model=bogre.obj" data-poster="embed-poster.png"></div>
+
+  <script type="module">
+    const first = document.getElementById('first');
+    const answer = document.getElementById('answer');
+    // `afApplet` is put on the element by embed.js; call() resolves once the
+    // applet has started and answered.
+    document.getElementById('fullness').onchange = async (event) => {
+      const { result } = await first.afApplet.call('design.set', { fullness: Number(event.target.value) });
+      answer.textContent = `fullness is now ${result.fullness}`;
+    };
+    document.getElementById('ribbons').onchange = (event) =>
+      first.afApplet.call('display.set', { ribbons: event.target.checked ? 'net' : 'none' });
+    document.getElementById('curvature').onchange = (event) =>
+      first.afApplet.call('style.set', event.target.checked ? { shading: 'field', field: 'mean' } : { shading: 'plain' });
+  </script>
+</body>
+</html>
