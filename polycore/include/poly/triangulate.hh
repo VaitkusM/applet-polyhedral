@@ -6,7 +6,9 @@
 
 #include <af/geom/mesh.hh>
 
+#include <array>
 #include <span>
+#include <vector>
 
 namespace poly {
 
@@ -19,6 +21,11 @@ namespace poly {
 /// Throws Error for a face that cannot be triangulated (fewer than three
 /// vertices, no area, crossing edges).
 void addTriangulatedFace(af::TriMesh& mesh, const Loops& face);
+
+/// The triangles of a face that has only the vertices of the face as corners
+/// (its constrained Delaunay triangulation): indices into `points`, counter-
+/// clockwise as the outer loop.  Throws Error as addTriangulatedFace does.
+std::vector<std::array<Index, 3>> triangulateFaceVertices(std::span<const Vec3> points, const Loops& face);
 
 /// The faces of a polyhedron over `points` as one mesh.  Faces that cannot
 /// be triangulated are left out.  The first points.size() points of the

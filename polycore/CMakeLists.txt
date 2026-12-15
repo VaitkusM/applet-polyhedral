@@ -16,6 +16,7 @@ add_library(polycore STATIC
   src/design.cc
   src/export.cc
   src/scheme.cc
+  src/subdivide.cc
   src/surface.cc
   src/triangulate.cc)
 target_include_directories(polycore PUBLIC include)
@@ -55,6 +56,7 @@ polycore_program(polycore_tests
   tests/test_design.cc
   tests/test_reference.cc
   tests/test_scheme.cc
+  tests/test_subdivide.cc
   tests/test_surface.cc)
 target_link_libraries(polycore_tests PRIVATE doctest::doctest)
 add_test(NAME polycore COMMAND polycore_tests)

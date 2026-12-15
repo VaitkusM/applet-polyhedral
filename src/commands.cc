@@ -88,6 +88,10 @@ af::Json Polyhedral::describe() const {
   result["biharmonic"] = options_.biharmonic;
   result["baseRefinedWeights"] = options_.baseRefinedWeights;
   result["libcdgbs"] = poly::keyOf(options_.library);
+  result["surface"] = kSurfaceKeys[int(kind_)];
+  result["subdivisionLevel"] = level_;
+  result["faceSplit"] = poly::keyOf(split_);
+  result["surfaceError"] = subdivisionError_;
   return result;
 }
 
@@ -102,7 +106,9 @@ Returns:
   error: string - why not (empty if it did)
   patchErrors: a list of strings - the patches that could not be evaluated
   fullness, tangentScale, midvectorScale, blend, edgeBasedOffsets, shrinkInwards, shrinkOutwards, cubicCrossDegree: the shape parameters, as design.set takes them
-  resolution, concaveBSpline, reparameterization, restricted, c1Merge, c1InnerMerge, crossReparameterization, automaticLoopScale, loopScale, biharmonic, baseRefinedWeights, libcdgbs: the patch options, as design.set takes them)",
+  resolution, concaveBSpline, reparameterization, restricted, c1Merge, c1InnerMerge, crossReparameterization, automaticLoopScale, loopScale, biharmonic, baseRefinedWeights, libcdgbs: the patch options, as design.set takes them
+  surface, subdivisionLevel, faceSplit: which surface is shown, as design.set takes them
+  surfaceError: string - why there is no subdivision surface (empty if there is one, or patches are shown))",
                [this](const af::Json&, const af::Arrays&) {
                  finishSurface();
                  return af::Reply{describe(), {}};
@@ -126,6 +132,9 @@ Arguments (all optional):
   biharmonic: true or false - biharmonic surfaces instead of GBS patches
   libcdgbs: string - "current", or "reference": the version of January 2026 that the original program used
   baseRefinedWeights: true or false - the newer blending weights of the current libcdgbs
+  surface: string - "patches" (the construction), or a subdivision surface of the cage for comparison: "catmull-clark" or "doo-sabin"
+  subdivisionLevel: integer, 0 to 6 - the steps of subdivision (fewer are made if the mesh would exceed 400000 faces)
+  faceSplit: string - how subdivision divides concave faces and faces with holes first: "convex" (convex polygons) or "triangles"
 Returns: all of them, as design.get does.
 Example: {"fullness": 0.5, "blend": "magic"})",
                [this](const af::Json& args, const af::Arrays&) {
@@ -134,7 +143,17 @@ Example: {"fullness": 0.5, "blend": "magic"})",
                                      "shrinkInwards", "shrinkOutwards", "cubicCrossDegree", "resolution",
                                      "concaveBSpline", "reparameterization", "restricted", "c1Merge", "c1InnerMerge",
                                      "crossReparameterization", "automaticLoopScale", "loopScale", "biharmonic",
-                                     "baseRefinedWeights", "libcdgbs"});
+                                     "baseRefinedWeights", "libcdgbs", "surface", "subdivisionLevel", "faceSplit"});
+                 SurfaceKind kind = kind_;
+                 int level = level_;
+                 poly::FaceSplit split = split_;
+                 if (args.contains("surface")) kind = SurfaceKind(keyIn(args["surface"], "surface", kSurfaceKeys));
+                 if (args.contains("subdivisionLevel")) {
+                   if (!args["subdivisionLevel"].is_number_integer()) throw af::Error("subdivisionLevel must be an integer");
+                   level = int(numberIn(args["subdivisionLevel"], "subdivisionLevel", poly::limits::kMinSubdivisionLevel,
+                                        poly::limits::kMaxSubdivisionLevel));
+                 }
+                 if (args.contains("faceSplit")) split = poly::FaceSplit(keyIn(args["faceSplit"], "faceSplit", kSplitKeys));
                  poly::Parameters p = designer_->parameters;
                  poly::SurfaceOptions o = options_;
                  namespace lim = poly::limits;
@@ -178,6 +197,9 @@ Example: {"fullness": 0.5, "blend": "magic"})",
                    o.baseRefinedWeights = flag(args["baseRefinedWeights"], "baseRefinedWeights");
                  designer_->parameters = p;
                  options_ = o;
+                 kind_ = kind;
+                 level_ = level;
+                 split_ = split;
                  recompute(true);
                  return af::Reply{describe(), {}};
                });
@@ -355,41 +377,50 @@ Example: {"face": 1})",
                  return reply;
                });
 
-  commands.add("surface.get", R"(Get the surface as a triangle mesh: all of it, or the patch of one face.
+  commands.add("surface.get", R"(Get the surface that is shown as a triangle mesh: all of it, or the part of one face.
 Arguments:
   face: integer, optional - the face, counted from 1; without it, the whole surface with common boundary points merged
 Returns arrays:
   points: N x 3 numbers
   triangles: M x 3 integers - vertex numbers counted from 0
-  faces: M integers - the whole surface: for every triangle its face, counted from 1
-  domain: N x 3 numbers - one patch: the point of the patch's planar domain (z = 0) that each point is the image of
+  faces: M integers - the whole surface: for every triangle its face, counted from 1 (0: a triangle of a Doo-Sabin surface that comes from an edge or a vertex of the cage)
+  domain: N x 3 numbers - one patch: the point of the patch's planar domain (z = 0) that each point is the image of (not for a subdivision surface)
 Example: {"face": 1})",
                [this](const af::Json& args, const af::Arrays&) {
-                 if (!designer_ || !designer_->design().complete) throw af::Error("there is no surface: " + error_);
+                 if (subdivided()) {
+                   if (!designer_ || !designer_->hasModel()) throw af::Error("no model is loaded");
+                   if (!subdivisionError_.empty()) throw af::Error(subdivisionError_);
+                 } else if (!designer_ || !designer_->design().complete) {
+                   throw af::Error("there is no surface: " + error_);
+                 }
                  finishSurface();
                  af::Reply reply;
-                 const af::TriMesh* mesh = &surface_.mesh;
+                 long face = -1;
                  if (args.contains("face")) {
                    if (!args["face"].is_number_integer()) throw af::Error("face must be an integer");
-                   const std::size_t f = std::size_t(numberIn(args["face"], "face", 1, double(patches_.size()))) - 1;
-                   if (!patches_[f].error.empty()) throw af::Error(patches_[f].error);
-                   mesh = &patches_[f].mesh;
-                   reply.arrays.addPoints("domain", patches_[f].domain);
+                   const std::size_t f =
+                       std::size_t(numberIn(args["face"], "face", 1, double(designer_->design().faces.size()))) - 1;
+                   face = long(f);
+                   if (!subdivided()) {
+                     if (!patches_[f].error.empty()) throw af::Error(patches_[f].error);
+                     reply.arrays.addPoints("domain", patches_[f].domain);
+                   }
                  } else {
                    std::vector<std::uint32_t> faces;
-                   for (af::Index f : surface_.triangleFace) faces.push_back(f + 1);
+                   for (af::Index f : surface_.triangleFace) faces.push_back(f + 1);   // (kNoFace + 1 is 0)
                    reply.arrays.add<std::uint32_t>("faces", faces);
                  }
-                 reply.arrays.addPoints("points", mesh->points);
+                 const af::TriMesh mesh = surfaceMesh(face);
+                 reply.arrays.addPoints("points", mesh.points);
                  std::vector<std::uint32_t> triangles;
-                 for (const auto& t : mesh->triangles) triangles.insert(triangles.end(), t.begin(), t.end());
-                 reply.arrays.add<std::uint32_t>("triangles", triangles, {mesh->triangles.size(), 3});
+                 for (const auto& t : mesh.triangles) triangles.insert(triangles.end(), t.begin(), t.end());
+                 reply.arrays.add<std::uint32_t>("triangles", triangles, {mesh.triangles.size(), 3});
                  return reply;
                });
 
   commands.add("export", R"(Get one of the files of File > Export as text.
 Arguments:
-  what: string - "obj" (the surface as OBJ mesh), "stl" (as ASCII STL), "mgbs" (the ribbons of one face, for libcdgbs), "offsets", "chamfers" or "controls" (offset polygons, chamfers, control nets of the ribbons, as OBJ)
+  what: string - "obj" (the surface that is shown as OBJ mesh), "stl" (as ASCII STL), "mgbs" (the ribbons of one face, for libcdgbs), "offsets", "chamfers" or "controls" (offset polygons, chamfers, control nets of the ribbons, as OBJ)
   face: integer, optional - only that face, counted from 1 (needed for "mgbs")
 Returns:
   name: string - a file name for it

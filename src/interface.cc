@@ -117,6 +117,7 @@ void Polyhedral::onKey(ImGuiKey key) {
     case ImGuiKey_S: style.solid = !style.solid; break;
     case ImGuiKey_W: style.wireframe = !style.wireframe; break;
     case ImGuiKey_K: display_.miscLines = !display_.miscLines; break;
+    case ImGuiKey_U: cycle(kind_, 3); scheduleSurface(); break;
     case ImGuiKey_X: lookAlong({sign, 0, 0}, {0, 1, 0}); break;
     case ImGuiKey_Y: lookAlong({0, sign, 0}, {0, 0, 1}); break;
     case ImGuiKey_Z: lookAlong({0, 0, sign}, {1, 0, 0}); break;
@@ -156,6 +157,7 @@ void Polyhedral::gui() {
   chamferLines_->visible = display_.chamfers == ChamferDisplay::Net;
   chamferSolid_->visible = display_.chamfers == ChamferDisplay::Surface;
   miscLines_->visible = display_.miscLines;
+  dividingLines_->visible = subdivided() && cageNet_->visible;
 
   menuBar();
   if (showHelp_) {
@@ -173,6 +175,7 @@ void Polyhedral::gui() {
 
   if (!beginSidebar(kTitle)) return;
   modelSection();
+  if (ImGui::CollapsingHeader("Method", ImGuiTreeNodeFlags_DefaultOpen)) methodSection();
   if (ImGui::CollapsingHeader("Shape", ImGuiTreeNodeFlags_DefaultOpen)) shapeSection();
   if (ImGui::CollapsingHeader("Patches")) patchSection();
   if (ImGui::CollapsingHeader("Show", ImGuiTreeNodeFlags_DefaultOpen)) showSection();
@@ -220,18 +223,21 @@ void Polyhedral::menuBar() {
     ImGui::Separator();
     if (ImGui::MenuItem("Reload", "R")) reload();
     ImGui::SetItemTooltip("Run the script again and recompute the model from its file");
-    if (ImGui::BeginMenu("Export", designer_ && designer_->design().complete)) {
+    const bool complete = designer_ && designer_->design().complete;
+    if (ImGui::BeginMenu("Export", complete || (subdivided() && designer_ && designer_->hasModel()))) {
       const char* scope = display_.onePatch ? "of the selected patch" : "of the whole model";
       if (ImGui::MenuItem("Surface as OBJ mesh")) exportFile(Export::SurfaceObj);
       ImGui::SetItemTooltip("%s", scope);
       if (ImGui::MenuItem("Surface as STL")) exportFile(Export::SurfaceStl);
       ImGui::SetItemTooltip("%s", scope);
+      ImGui::BeginDisabled(!complete);   // what follows is of the construction
       if (ImGui::MenuItem("Ribbons of the selected patch (.mgbs)")) exportFile(Export::PatchRibbons);
       ImGui::SetItemTooltip("The file libcdgbs reads; the selected patch is the one of one patch mode");
       ImGui::Separator();
       if (ImGui::MenuItem("Offset polygons (OBJ)")) exportFile(Export::Offsets);
       if (ImGui::MenuItem("Chamfers (OBJ)")) exportFile(Export::Chamfers);
       if (ImGui::MenuItem("Control nets of the ribbons (OBJ)")) exportFile(Export::Controls);
+      ImGui::EndDisabled();
       ImGui::EndMenu();
     }
     // The picture is taken when this frame is complete.
@@ -299,6 +305,33 @@ void Polyhedral::modelSection() {
   if (!patchErrors_.empty() && ImGui::TreeNode("patches", "%zu patches could not be evaluated", patchErrors_.size())) {
     for (const std::string& message : patchErrors_) ImGui::TextWrapped("%s", message.c_str());
     ImGui::TreePop();
+  }
+}
+
+void Polyhedral::methodSection() {
+  bool changed = choice("Surface (U)", kind_, kSurfaceLabels);
+  ImGui::SetItemTooltip("The surface that is shown: the patches of the construction,\n"
+                        "or a subdivision surface of the same cage, for comparison");
+  if (subdivided()) {
+    changed |= ImGui::SliderInt("Level", &level_, poly::limits::kMinSubdivisionLevel,
+                                poly::limits::kMaxSubdivisionLevel, "%d", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("Steps of subdivision; 0 shows the cage as it is subdivided:\nwith its complex faces divided");
+    changed |= choice("Complex faces", split_, kSplitLabels);
+    ImGui::SetItemTooltip("Subdivision needs convex faces. Concave faces and faces with holes are divided\n"
+                          "by edges between their own vertices: into triangles, or into the convex polygons\n"
+                          "that merging those triangles gives. The edges are drawn in red with the cage net.");
+  }
+  if (changed) scheduleSurface();
+  if (!subdivided()) return;
+  if (!subdivisionError_.empty()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.4f, 1.0f));
+    ImGui::TextWrapped("%s", subdivisionError_.c_str());
+    ImGui::PopStyleColor();
+  } else if (designer_ && designer_->hasModel()) {
+    const std::size_t faces = designer_->design().faces.size();
+    if (dividedFaces_ != faces) ImGui::Text("%zu faces divided into %zu", faces, dividedFaces_);
+    ImGui::Text("Level %d: %zu faces", levelDone_, subdivisionFaces_);
+    if (levelDone_ < level_) ImGui::TextDisabled("(a further step would give too many)");
   }
 }
 

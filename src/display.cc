@@ -3,6 +3,7 @@
 // PHGB::draw).
 #include "polyhedral.hh"
 
+#include <poly/subdivide.hh>
 #include <poly/triangulate.hh>
 
 #include <af/geom/color.hh>
@@ -41,6 +42,9 @@ void Polyhedral::createObjects() {
   auxiliarySolid_->color = look::kAuxiliary;
   cageNet_ = scene.add<CageNet>("cage");
   cageNet_->color = look::kCageNet;
+  dividingLines_ = scene.add<af::LinesObject>("dividing edges");
+  dividingLines_->color = look::kDividingEdges;
+  dividingLines_->width = look::kDividingWidth;
   offsetLines_ = scene.add<af::LinesObject>("offsets");
   offsetLines_->color = look::kOffsets;
   boundaryLines_ = scene.add<af::LinesObject>("boundaries");
@@ -163,13 +167,57 @@ void Polyhedral::showDetails() {
 }
 
 void Polyhedral::showSurface() {
-  surface_ = poly::mergePatches(patches_);
+  dividingLines_->clear();
+  subdivisionError_.clear();
+  levelDone_ = 0;
+  subdivisionFaces_ = dividedFaces_ = 0;
+  if (subdivided()) {
+    // The cage is all subdivision needs: it works where the construction fails.
+    surface_ = {};
+    if (designer_ && designer_->hasModel()) {
+      const poly::Design& design = designer_->design();
+      try {
+        const poly::PolyMesh base = poly::convexFaces(design.vertices, design.faces, split_);
+        std::vector<af::Vec3> endpoints;
+        for (const auto& edge : poly::dividingEdges(base)) {
+          endpoints.push_back(base.points[edge[0]]);
+          endpoints.push_back(base.points[edge[1]]);
+        }
+        dividingLines_->addSegments(endpoints);
+        dividedFaces_ = base.faces.size();
+        const poly::PolyMesh fine =
+            poly::subdivide(base,
+                            kind_ == SurfaceKind::CatmullClark ? poly::SubdivisionScheme::CatmullClark
+                                                               : poly::SubdivisionScheme::DooSabin,
+                            level_, poly::limits::kMaxSubdivisionFaces, &levelDone_);
+        subdivisionFaces_ = fine.faces.size();
+        surface_ = poly::triangulate(fine);
+        if (levelDone_ == 0) {
+          // The divided cage itself: a polyhedron, so every triangle gets
+          // points of its own and is shaded flat.
+          poly::Surface flat;
+          flat.triangleFace = surface_.triangleFace;
+          for (const auto& t : surface_.mesh.triangles) {
+            const af::Index first = af::Index(flat.mesh.points.size());
+            for (af::Index i : t) flat.mesh.points.push_back(surface_.mesh.points[i]);
+            flat.mesh.triangles.push_back({first, first + 1, first + 2});
+          }
+          surface_ = std::move(flat);
+        }
+      } catch (const poly::Error& error) {
+        subdivisionError_ = error.what();
+      }
+    }
+  } else {
+    surface_ = poly::mergePatches(patches_);
+  }
+  shownKind_ = kind_;
   surfaceNormals_ = af::vertexNormals(surface_.mesh);
   surfaceMean_ = af::meanCurvature(surface_.mesh);
   surfaceGauss_ = af::gaussCurvature(surface_.mesh);
   surfaceStale_ = false;
   patchErrors_.clear();
-  for (std::size_t f = 0; f < patches_.size(); ++f)
+  for (std::size_t f = 0; !subdivided() && f < patches_.size(); ++f)
     if (patchReady_[f] && !patches_[f].error.empty())
       patchErrors_.push_back("Face " + std::to_string(f + 1) + ": " + patches_[f].error);
   showSurfacePart();

@@ -9,7 +9,7 @@ blocking, commands all-or-nothing, no command that evaluates code).
 | Path | What |
 |---|---|
 | `data/scheme/molihua.scm` | The construction (Scheme). The reference implementation of the method; **do not "clean it up"**: every change of a result must be deliberate and shows in the reference test. Its header lists the differences from upstream. |
-| `polycore/include/poly/` | Public headers of the graphics-free library: `scheme.hh` (interpreter), `design.hh` (`Designer`, `Design`, `Parameters`), `surface.hh` (patches by libcdgbs), `triangulate.hh`, `export.hh`. Framework geometry types only; s7, libcdgbs, OpenMesh, Triangle stay private to `polycore/src/`. |
+| `polycore/include/poly/` | Public headers of the graphics-free library: `scheme.hh` (interpreter), `design.hh` (`Designer`, `Design`, `Parameters`), `surface.hh` (patches by libcdgbs), `subdivide.hh` (Catmull–Clark and Doo–Sabin surfaces of the cage, for comparison), `triangulate.hh`, `export.hh`. Framework geometry types only; s7, libcdgbs, OpenMesh, Triangle stay private to `polycore/src/`. |
 | `polycore/src/scheme_prelude.hh` | Scheme evaluated at interpreter start: R7RS names s7 lacks, and the numeric fixes that make s7 agree with Guile. |
 | `polycore/tests/` | doctest unit tests. `reference.txt` = what the ORIGINAL computes (Guile), regenerated only with `tools/reference/` (see its README). |
 | `polycore/cli/polycli.cc` | Command-line tool. |

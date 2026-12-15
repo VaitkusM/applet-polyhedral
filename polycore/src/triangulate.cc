@@ -78,19 +78,25 @@ struct TriangleOutput {
 
 }  // namespace
 
-void addTriangulatedFace(af::TriMesh& mesh, const Loops& face) {
+namespace {
+
+// The triangles of a face over `all` (see addTriangulatedFace).  `exact`:
+// only the vertices of the face are used; otherwise points may be added in
+// its interior: they are appended to `added`, and numbered from all.size().
+std::vector<std::array<Index, 3>> triangulate(std::span<const Vec3> all, const Loops& face, bool exact,
+                                              std::vector<Vec3>& added) {
   if (face.empty() || face[0].size() < 3) throw Error("a face needs at least three vertices");
   for (const auto& loop : face)
     for (Index i : loop)
-      if (i >= mesh.points.size()) throw Error("a face refers to a vertex that does not exist");
+      if (i >= all.size()) throw Error("a face refers to a vertex that does not exist");
 
   // The plane: through the first vertex, with Newell's normal of the outer
   // loop (the sum of the cross products of consecutive vertices), which is
   // the normal the construction uses as well.
-  const Vec3 origin = mesh.points[face[0][0]];
+  const Vec3 origin = all[face[0][0]];
   Vec3 normal = Vec3::Zero();
   for (std::size_t i = 0, n = face[0].size(); i < n; ++i)
-    normal += (mesh.points[face[0][i]] - origin).cross(mesh.points[face[0][(i + 1) % n]] - origin);
+    normal += (all[face[0][i]] - origin).cross(all[face[0][(i + 1) % n]] - origin);
   if (!(normal.norm() > 0) || !normal.allFinite()) throw Error("a face has no area");
   normal.normalize();
   // In-plane axes (u, v) with u x v = normal: triangles that are
@@ -111,8 +117,8 @@ void addTriangulatedFace(af::TriMesh& mesh, const Loops& face) {
       if (localOf.contains(i)) continue;
       localOf[i] = int(globalOf.size());
       globalOf.push_back(i);
-      points.push_back((mesh.points[i] - origin).dot(u));
-      points.push_back((mesh.points[i] - origin).dot(v));
+      points.push_back((all[i] - origin).dot(u));
+      points.push_back((all[i] - origin).dot(v));
     }
   }
   const int pointCount = int(globalOf.size());
@@ -149,25 +155,44 @@ void addTriangulatedFace(af::TriMesh& mesh, const Loops& face) {
   TriangleOutput out;
   // Q: quiet; p: the segments are the boundary of a polygon; z: indices from
   // 0; Y: no new points on the boundary (the neighbouring faces keep their
-  // edges); D: conforming Delaunay, which may add points inside.
-  char flags[] = "QpzYD";
+  // edges); D: conforming Delaunay, which may add points inside.  Without
+  // D the triangulation is the constrained Delaunay one of the vertices.
+  char conforming[] = "QpzYD", constrained[] = "Qpz";
   try {
-    triangulate(flags, &in, &out.io, nullptr);
+    ::triangulate(exact ? constrained : conforming, &in, &out.io, nullptr);
   } catch (const std::exception& error) {  // this port of Triangle throws instead of exiting
     throw Error(std::string("a face could not be triangulated: ") + error.what());
   }
 
-  // New points go to the end of the mesh.
+  // (Triangle adds a point where two segments cross, whatever it is asked.)
+  if (exact && out.io.numberofpoints != pointCount) throw Error("the edges of a face cross");
   for (int i = pointCount; i < out.io.numberofpoints; ++i) {
-    globalOf.push_back(Index(mesh.points.size()));
-    mesh.points.push_back(origin + u * out.io.pointlist[2 * i] + v * out.io.pointlist[2 * i + 1]);
+    globalOf.push_back(Index(all.size() + added.size()));
+    added.push_back(origin + u * out.io.pointlist[2 * i] + v * out.io.pointlist[2 * i + 1]);
   }
+  std::vector<std::array<Index, 3>> triangles;
   for (int t = 0; t < out.io.numberoftriangles; ++t) {
     std::array<Index, 3> triangle;
     for (int c = 0; c < 3; ++c) triangle[std::size_t(c)] = globalOf.at(std::size_t(out.io.trianglelist[3 * t + c]));
-    mesh.triangles.push_back(triangle);
+    triangles.push_back(triangle);
   }
+  return triangles;
 }
+
+}  // namespace
+
+void addTriangulatedFace(af::TriMesh& mesh, const Loops& face) {
+  std::vector<Vec3> added;
+  const auto triangles = triangulate(mesh.points, face, false, added);
+  mesh.points.insert(mesh.points.end(), added.begin(), added.end());
+  mesh.triangles.insert(mesh.triangles.end(), triangles.begin(), triangles.end());
+}
+
+std::vector<std::array<Index, 3>> triangulateFaceVertices(std::span<const Vec3> points, const Loops& face) {
+  std::vector<Vec3> added;
+  return triangulate(points, face, true, added);
+}
+
 
 af::TriMesh triangulatePolyhedron(std::span<const Vec3> points, std::span<const Loops> faces) {
   af::TriMesh mesh;

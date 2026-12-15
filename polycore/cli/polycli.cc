@@ -9,6 +9,7 @@
 // `polycli --help` lists the options.
 #include <poly/design.hh>
 #include <poly/export.hh>
+#include <poly/subdivide.hh>
 #include <poly/surface.hh>
 
 #include <cstdio>
@@ -55,6 +56,12 @@ Surface:
   --base-refined-weights current libcdgbs: its newer blending weights
   --face N               only face N (counted from 1)
 
+Subdivision surface instead of the patches (for --obj, --stl, the summary):
+  --subdivide SCHEME     catmull-clark or doo-sabin
+  --level N              steps of subdivision, 0 .. 6 (3)
+  --triangles            divide concave faces and faces with holes into
+                         triangles; default: into convex polygons
+
 Output (any number of them; without any, a summary is printed):
   --obj FILE             the surface as an OBJ mesh
   --stl FILE             the surface as an ASCII STL file
@@ -92,6 +99,10 @@ int run(const std::vector<std::string>& args) {
   poly::Parameters parameters;
   poly::SurfaceOptions options;
   long face = -1;
+  bool subdivided = false;
+  poly::SubdivisionScheme scheme = poly::SubdivisionScheme::CatmullClark;
+  poly::FaceSplit split = poly::FaceSplit::ConvexParts;
+  int level = 3;
   std::string obj, stl, mgbs, offsets, chamfers, controls;
 
   for (std::size_t i = 0; i < args.size(); ++i) {
@@ -153,6 +164,13 @@ int run(const std::vector<std::string>& args) {
       options.baseRefinedWeights = true;
     } else if (arg == "--face") {
       face = long(number(arg, value(), 1, 1e9)) - 1;
+    } else if (arg == "--subdivide") {
+      scheme = poly::subdivisionSchemeOf(value());
+      subdivided = true;
+    } else if (arg == "--level") {
+      level = int(number(arg, value(), poly::limits::kMinSubdivisionLevel, poly::limits::kMaxSubdivisionLevel));
+    } else if (arg == "--triangles") {
+      split = poly::FaceSplit::Triangles;
     } else if (arg == "--obj") {
       obj = value();
     } else if (arg == "--stl") {
@@ -185,9 +203,30 @@ int run(const std::vector<std::string>& args) {
     // (What --eval set — fullness, say — counts; the options given here do not undo it.)
     if (!printed.empty()) std::cerr << printed << "\n";
   }
-  designer.loadModel(readFile(cage));
+  try {
+    designer.loadModel(readFile(cage));
+  } catch (const poly::SchemeError&) {
+    if (!subdivided) throw;   // (subdivision needs the cage only, not the construction)
+  }
   const poly::Design& design = designer.design();
   if (face >= long(design.faces.size())) throw poly::Error("the cage has only " + std::to_string(design.faces.size()) + " faces");
+
+  if (subdivided) {
+    if (!offsets.empty() || !chamfers.empty() || !controls.empty() || !mgbs.empty())
+      throw poly::Error("--subdivide writes the surface only (--obj, --stl)");
+    const poly::PolyMesh base = poly::convexFaces(design.vertices, design.faces, split);
+    int done = 0;
+    const poly::PolyMesh fine = poly::subdivide(base, scheme, level, poly::limits::kMaxSubdivisionFaces, &done);
+    const poly::Surface surface = poly::triangulate(fine);
+    const af::TriMesh mesh = face < 0 ? surface.mesh : surface.faceMesh(std::size_t(face));
+    if (!obj.empty()) writeFile(obj, poly::meshToObj(mesh));
+    if (!stl.empty()) writeFile(stl, poly::meshToStl(mesh));
+    if (obj.empty() && stl.empty())
+      std::cout << cage << ": " << design.vertices.size() << " vertices, " << design.faces.size() << " faces, "
+                << base.faces.size() << " convex faces; " << poly::keyOf(scheme) << " level " << done << ": "
+                << fine.points.size() << " points, " << fine.faces.size() << " faces\n";
+    return 0;
+  }
 
   if (!offsets.empty()) writeFile(offsets, poly::offsetsToObj(designer, face));
   if (!chamfers.empty()) writeFile(chamfers, poly::chamfersToObj(designer, face));

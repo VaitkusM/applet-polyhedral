@@ -15,12 +15,16 @@
 // advanceSurface(), called every frame, evaluates queued patches (libcdgbs,
 // slow) for a few milliseconds -> when the queue is empty, showSurface()
 // merges the patches into the surface that is displayed.
+//
+// With a subdivision surface chosen instead (kind_), no patch is evaluated:
+// scheduleSurface() calls showSurface() at once, which subdivides the cage.
 #pragma once
 
 #include "names.hh"
 #include "objects.hh"
 
 #include <poly/design.hh>
+#include <poly/subdivide.hh>
 #include <poly/surface.hh>
 
 #include <af/af.hh>
@@ -65,6 +69,19 @@ private:
   std::string consoleLog_, consoleInput_;
   bool consoleScroll_ = false;
 
+  // Which surface is shown; for the subdivision surfaces, how many steps
+  // and how complex faces are divided first (poly/subdivide.hh).
+  SurfaceKind kind_ = SurfaceKind::Patches;
+  int level_ = 3;
+  poly::FaceSplit split_ = poly::FaceSplit::ConvexParts;
+  // What the last subdivision gave: the steps made (fewer than level_ if the
+  // mesh would have become too large), its size, or why there is none.
+  int levelDone_ = 0;
+  std::size_t subdivisionFaces_ = 0, dividedFaces_ = 0;
+  std::string subdivisionError_;
+  SurfaceKind shownKind_ = SurfaceKind::Patches;   // the kind surface_ is of
+  bool subdivided() const { return kind_ != SurfaceKind::Patches; }
+
   // One evaluated patch per face, with what it was computed from: a patch
   // is evaluated again only if that changed.
   struct PatchInput {
@@ -107,6 +124,7 @@ private:
   void runConsole();
   void note(const std::string& failure);   // set error_ and tell the user
 
+  // Queue the patches that have changed; with a subdivision surface, show it.
   void scheduleSurface();
   void advanceSurface(double budgetSeconds);
   void finishSurface() { advanceSurface(-1.0); }   // all of the queue, now
@@ -114,6 +132,8 @@ private:
 
   // What File > Export offers; `text` throws af::Error if there is nothing to write.
   enum class Export { SurfaceObj, SurfaceStl, PatchRibbons, Offsets, Chamfers, Controls };
+  // The surface that is shown, or its part of one face, with the points it uses.
+  af::TriMesh surfaceMesh(long face);
   std::string exportText(Export what, long face);
   std::string exportName(Export what, long face) const;
   void exportFile(Export what);
@@ -130,6 +150,8 @@ private:
   std::shared_ptr<FlatMesh> cageSolid_, auxiliarySolid_, chamferSolid_;
   std::shared_ptr<CageNet> cageNet_;
   std::shared_ptr<af::LinesObject> offsetLines_, boundaryLines_, chamferLines_, miscLines_;
+  // The artificial edges that divide complex faces for subdivision.
+  std::shared_ptr<af::LinesObject> dividingLines_;
   std::shared_ptr<ColoredLines> ribbonLines_;
 
   // The domain of the selected patch, in a view of its own (the Domain window).
@@ -146,7 +168,8 @@ private:
   // Offsets, boundaries, ribbons, chamfers and lines of the script, as
   // display_ wants them (which kind, of which face).
   void showDetails();
-  // The patches have changed: merge them, then showSurfacePart().
+  // The patches have changed: merge them — or subdivide the cage —, then
+  // showSurfacePart().
   void showSurface();
   // The surface, or the part of it that one patch mode shows; and its domain.
   void showSurfacePart();
@@ -164,6 +187,7 @@ private:
 
   void menuBar();
   void modelSection();
+  void methodSection();
   void shapeSection();
   void patchSection();
   void showSection();

@@ -26,6 +26,17 @@ inline constexpr const char* kBoundaryKeys[] = {"none", "polygon", "curve"};
 inline constexpr const char* kRibbonLabels[] = {"None", "Net", "Surface"};
 inline constexpr const char* kRibbonKeys[] = {"none", "net", "surface"};
 
+// --- Which surface is shown ------------------------------------------------------------
+
+// The patches of the construction, or a subdivision surface of the cage for
+// comparison (U).
+enum class SurfaceKind { Patches, CatmullClark, DooSabin };
+inline constexpr const char* kSurfaceLabels[] = {"GBS patches", "Catmull-Clark", "Doo-Sabin"};
+inline constexpr const char* kSurfaceKeys[] = {"patches", "catmull-clark", "doo-sabin"};
+// How subdivision divides concave faces and faces with holes (poly::FaceSplit).
+inline constexpr const char* kSplitLabels[] = {"Triangles", "Convex polygons"};
+inline constexpr const char* kSplitKeys[] = {"triangles", "convex"};
+
 struct Display {
   CageDisplay cage = CageDisplay::Net;
   bool offsets = false;                                  // V: the offset polygons
@@ -64,6 +75,8 @@ inline const af::Vec3 kOffsets{1.0, 0.7, 0.0};
 inline const af::Vec3 kBoundaries{0.0, 0.7, 0.7};
 inline const af::Vec3 kChamfers{1.0, 0.0, 0.7};
 inline const af::Vec3 kMiscLines{0.0, 0.0, 0.0};
+inline const af::Vec3 kDividingEdges{1.0, 0.25, 0.2};   // red, as in Fig. 2 of the paper
+inline constexpr float kDividingWidth = 2.0f;
 inline const af::Vec3 kDomainBackground{1.0, 1.0, 1.0};
 inline const af::Vec3 kDomainLines{0.0, 0.0, 0.0};
 inline constexpr double kChamferOpacity = 0.5;
@@ -82,6 +95,11 @@ inline constexpr const char* kFileTypes = ".obj,.scm";
 inline constexpr const char* kHelp =
     "A closed polyhedron (the cage) is turned into a smooth surface: one multi-sided patch per face, "
     "joined with tangent-plane continuity. Faces may be concave and may have holes.\n"
+    "\n"
+    "For comparison, the sidebar's Method shows the Catmull-Clark or the Doo-Sabin subdivision surface of "
+    "the same cage instead. These need convex faces: concave faces and faces with holes are first divided "
+    "by edges between their own vertices (drawn in red with the cage net), into convex polygons or into "
+    "triangles.\n"
     "\n"
     "Mouse\n"
     "  drag: rotate   right-drag: pan   wheel or middle-drag: zoom\n"
@@ -102,6 +120,7 @@ inline constexpr const char* kHelp =
     "  B  ribbons: none / net / surface\n"
     "  S  solid                         W  wireframe\n"
     "  K  miscellaneous lines of the script\n"
+    "  U  method: patches / Catmull-Clark / Doo-Sabin\n"
     "  X / Y / Z  look along an axis (with Shift: from the other side)\n"
     "  ?  this help\n"
     "\n"
@@ -136,6 +155,10 @@ inline constexpr const char* kAbout =
     "The construction is the Scheme program of Peter Salvi's molihua "
     "(https://github.com/salvipeter/molihua), which this applet runs with the s7 interpreter; the patches "
     "are evaluated by libcdgbs of M\xc3\xa1rton Vaitkus. Built on applet-framework.\n"
+    "\n"
+    "The subdivision surfaces: E. Catmull, J. Clark, Recursively generated B-spline surfaces on arbitrary "
+    "topological meshes, and D. Doo, M. Sabin, Behaviour of recursive division surfaces near extraordinary "
+    "points, both Computer-Aided Design 10 (1978).\n"
     "\n"
     "NOT FREE FOR COMMERCIAL USE: the domains of the patches are meshed by Triangle (J. R. Shewchuk), "
     "which may be part of a commercial system only by arrangement with its author.\n"

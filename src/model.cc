@@ -4,6 +4,7 @@
 #include <poly/export.hh>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cctype>
 #include <cstring>
@@ -27,6 +28,24 @@ std::string extensionOf(const std::string& name) {
 std::string stemOf(const std::string& name) {
   const auto dot = name.find_last_of('.');
   return dot == std::string::npos || dot == 0 ? name : name.substr(0, dot);
+}
+
+// A mesh without the points no triangle uses.
+af::TriMesh compact(const af::TriMesh& mesh) {
+  af::TriMesh result;
+  std::vector<af::Index> indexOf(mesh.points.size(), af::Index(-1));
+  for (const auto& triangle : mesh.triangles) {
+    std::array<af::Index, 3> t;
+    for (std::size_t c = 0; c < 3; ++c) {
+      if (indexOf[triangle[c]] == af::Index(-1)) {
+        indexOf[triangle[c]] = af::Index(result.points.size());
+        result.points.push_back(mesh.points[triangle[c]]);
+      }
+      t[c] = indexOf[triangle[c]];
+    }
+    result.triangles.push_back(t);
+  }
+  return result;
 }
 
 // The first line of a message: what fits the status line.
@@ -211,7 +230,7 @@ void Polyhedral::scheduleSurface() {
   if (!designer_) return;
   const poly::Design& design = designer_->design();
   const std::size_t faces = design.complete ? design.faces.size() : 0;
-  if (patches_.size() != faces) surfaceStale_ = true;
+  if (patches_.size() != faces || shownKind_ != kind_) surfaceStale_ = true;
   patches_.resize(faces);
   patchInputs_.resize(faces);
   patchReady_.resize(faces, 0);
@@ -221,11 +240,17 @@ void Polyhedral::scheduleSurface() {
     if (patchReady_[f] && patchInputs_[f] == input) continue;
     patchInputs_[f] = std::move(input);
     patchReady_[f] = 0;
+    // (A subdivision surface is shown: the patch waits until patches are wanted again.)
+    if (subdivided()) continue;
     // The face that is looked at alone comes first.
     if (display_.onePatch && f == display_.face) pending_.push_front(f);
     else pending_.push_back(f);
   }
   pendingTotal_ = pending_.size();
+  if (subdivided()) {
+    showSurface();
+    return;
+  }
   if (!pending_.empty()) surfaceStale_ = true;
   if (pending_.empty() && surfaceStale_) showSurface();
 }
@@ -261,16 +286,25 @@ std::string Polyhedral::exportName(Export what, long face) const {
   return name;
 }
 
+af::TriMesh Polyhedral::surfaceMesh(long face) {
+  finishSurface();
+  if (face < 0) return surface_.mesh;
+  if (subdivided()) return compact(surface_.faceMesh(std::size_t(face)));
+  return std::size_t(face) < patches_.size() ? patches_[std::size_t(face)].mesh : af::TriMesh{};
+}
+
 std::string Polyhedral::exportText(Export what, long face) {
-  if (!designer_ || !designer_->design().complete) throw af::Error("there is no model to export");
+  if (!designer_ || !designer_->hasModel()) throw af::Error("there is no model to export");
   const poly::Design& design = designer_->design();
   if (face >= long(design.faces.size())) throw af::Error("there is no such face");
+  // The subdivision surface needs the cage only; the rest, the construction.
+  const bool surface = what == Export::SurfaceObj || what == Export::SurfaceStl;
+  if (!design.complete && !(surface && subdivided())) throw af::Error("there is no model to export");
   try {
     switch (what) {
       case Export::SurfaceObj:
       case Export::SurfaceStl: {
-        finishSurface();
-        const af::TriMesh& mesh = face >= 0 ? patches_[std::size_t(face)].mesh : surface_.mesh;
+        const af::TriMesh mesh = surfaceMesh(face);
         if (mesh.triangles.empty()) throw af::Error("there is no surface to export");
         return what == Export::SurfaceObj ? poly::meshToObj(mesh) : poly::meshToStl(mesh);
       }

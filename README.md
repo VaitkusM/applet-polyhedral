@@ -38,6 +38,11 @@ a page: <https://vaitkusm.github.io/applet-polyhedral/embed-demo.html>
   instead of GBS patches, and which of two versions of libcdgbs evaluates
   them). Patches are evaluated a few per frame, and only
   those whose ribbons changed.
+- **Compares** with recursive subdivision (*Method*): the Catmull–Clark or
+  the Doo–Sabin surface of the same cage in place of the patches. These need
+  convex faces, so concave faces and faces with holes are first divided by
+  edges between their own vertices, into convex polygons or into triangles,
+  as Section 3 of the paper discusses: [docs/method.md](docs/method.md#comparison-with-subdivision).
 - **Shows** the surface plain, with mean or Gauss curvature, isophotes,
   slicing or an environment map, solid, as wireframe or transparent; the
   cage, the auxiliary polyhedron, offsets, chamfers, boundary curves and
@@ -64,6 +69,7 @@ a page: <https://vaitkusm.github.io/applet-polyhedral/embed-demo.html>
 | `S` / `W` | solid / wireframe | `X` `Y` `Z` | look along an axis (Shift: reversed) |
 | `O` | orthographic projection | `H` | white background |
 | `Ctrl+O` | open a file | `?` | help |
+| `U` | method: patches / Catmull–Clark / Doo–Sabin | | |
 
 **Mouse:** drag rotates, right-drag pans, the wheel zooms; a double-click on a
 slider lets you type its value.
@@ -104,6 +110,7 @@ did together — a cage in, ribbons and meshes out:
 ```sh
 ./build/native/polycore/polycli data/models/trebol.obj --stl trebol.stl
 ./build/native/polycore/polycli data/models/bogre.obj --fullness 0.5 --mgbs patch- --offsets offsets.obj
+./build/native/polycore/polycli data/models/teaser.obj --subdivide catmull-clark --level 4 --obj teaser-cc.obj
 ./build/native/polycore/polycli --help
 ```
 
@@ -154,6 +161,8 @@ purpose:
   (the original: "Could not open file"); patches whose ribbons are not finite
   are left out and listed.
 - Patches are evaluated a few per frame and cached per face.
+- New: the Catmull–Clark and Doo–Sabin subdivision surfaces of the cage, for
+  comparison (the paper's Fig. 19 was made with other tools).
 - New: editing the vertices of the cage, the Scheme editor and console, STL
   export and the other exports of `run.scm` from the menu, the Gauss map
   range and curvature options of the framework, script commands, embedding.

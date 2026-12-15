@@ -57,6 +57,30 @@ check(reference.length === current.length && reference.every((x, i) => x === cur
 check(fails('design.set', { libcdgbs: 'older' }), 'an unknown library is refused');
 call('design.set', { libcdgbs: 'current' });
 
+// Subdivision surfaces of the cage, in place of the patches.
+design = call('design.set', { surface: 'catmull-clark', subdivisionLevel: 2 });
+check(design.surface === 'catmull-clark' && design.subdivisionLevel === 2 && design.surfaceError === '', 'Catmull-Clark');
+let subdivision = af.call('surface.get');
+check(subdivision.arrays.triangles.shape[0] === 6 * 16 * 2 && subdivision.arrays.points.shape[0] === 98, 'two steps on a cube');
+check(af.call('surface.get', { face: 1 }).arrays.triangles.shape[0] === 32, 'the part of one face');
+check(af.call('surface.get', { face: 1 }).arrays.domain === undefined, 'a subdivision surface has no domain');
+design = call('design.set', { surface: 'doo-sabin', subdivisionLevel: 1 });
+subdivision = af.call('surface.get');
+check(subdivision.arrays.points.shape[0] === 24 && subdivision.arrays.triangles.shape[0] === 6 * 2 + 12 * 2 + 8, 'Doo-Sabin');
+check(Array.from(subdivision.arrays.faces).filter((face) => face === 0).length === 32, 'edge and vertex faces belong to no face');
+check(call('export', { what: 'stl' }).text.split('facet normal').length - 1 === 44, 'the subdivision surface is exported');
+check(fails('design.set', { surface: 'loop' }) && fails('design.set', { subdivisionLevel: 7 }) &&
+      fails('design.set', { faceSplit: 'quads' }), 'unknown subdivision options are refused');
+call('model.sample', { name: 'teaser.obj' });
+const convex = af.call('surface.get').arrays.triangles.shape[0];
+design = call('design.set', { faceSplit: 'triangles' });
+check(design.faceSplit === 'triangles' && design.surfaceError === '', 'faces with holes are divided');
+check(af.call('surface.get').arrays.triangles.shape[0] !== convex, 'the division of the faces matters');
+design = call('design.set', { surface: 'patches', faceSplit: 'convex', subdivisionLevel: 3 });
+check(design.surface === 'patches' && design.patchErrors.length === 0, 'back to the patches');
+check(af.call('surface.get', { face: 1 }).arrays.domain !== undefined, 'the patches are evaluated again');
+call('model.sample', { name: 'cube.obj' });
+
 // Moving a vertex.
 const before = af.call('ribbons.get', { face: 1 }).arrays.boundary[0];
 call('model.moveVertex', { index: 0, position: [1.2, 1.1, -1.3] });

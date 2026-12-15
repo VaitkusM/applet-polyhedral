@@ -52,14 +52,14 @@ that read results wait for them.
 
 | Command | Arguments | Result |
 |---|---|---|
-| `design.get` | | the model's name and size, `complete`, `error`, `patchErrors`, and every parameter of `design.set` |
-| `design.set` | any of the shape parameters `fullness`, `tangentScale`, `midvectorScale`, `blend`, `edgeBasedOffsets`, `shrinkInwards`, `shrinkOutwards`, `cubicCrossDegree` and of the patch options `resolution`, `concaveBSpline`, `reparameterization`, `restricted`, `c1Merge`, `c1InnerMerge`, `crossReparameterization`, `automaticLoopScale`, `loopScale`, `biharmonic`, `libcdgbs` (`"current"` or `"reference"`), `baseRefinedWeights` | as `design.get` |
+| `design.get` | | the model's name and size, `complete`, `error`, `patchErrors`, `surfaceError`, and every parameter of `design.set` |
+| `design.set` | any of the shape parameters `fullness`, `tangentScale`, `midvectorScale`, `blend`, `edgeBasedOffsets`, `shrinkInwards`, `shrinkOutwards`, `cubicCrossDegree` and of the patch options `resolution`, `concaveBSpline`, `reparameterization`, `restricted`, `c1Merge`, `c1InnerMerge`, `crossReparameterization`, `automaticLoopScale`, `loopScale`, `biharmonic`, `libcdgbs` (`"current"` or `"reference"`), `baseRefinedWeights`, and of the surface shown: `surface` (`"patches"`, `"catmull-clark"` or `"doo-sabin"`), `subdivisionLevel`, `faceSplit` (`"convex"` or `"triangles"`) | as `design.get` |
 | `display.set` | any of `cage`, `auxiliary`, `offsets`, `chamfers`, `boundaries`, `ribbons`, `ribbonExtent`, `ribbonAlong`, `ribbonAcross`, `miscLines`, `patch`, `onePatch`, `transparent`, `transparency`, `whiteBackground`, `domain` | all of them (call it without arguments to read them) |
 | `model.sample` | `name?` | loads that sample; `samples`: the names of all |
 | `model.get` | | `faces` (loops of vertex numbers); array `vertices` |
 | `model.moveVertex` | `index`, `position` | |
 | `ribbons.get` | `face` | `sides` (loop, side, degree, first row); arrays `boundary`, `inner` |
-| `surface.get` | `face?` | arrays `points`, `triangles`, and `faces` (the face of every triangle) or, for one face, `domain` |
+| `surface.get` | `face?` | the surface that is shown — patches or subdivision —: arrays `points`, `triangles`, and `faces` (the face of every triangle) or, for one face of the patches, `domain` |
 | `export` | `what` (`"obj"`, `"stl"`, `"mgbs"`, `"offsets"`, `"chamfers"`, `"controls"`), `face?` | `name`, `text` |
 | `script.get` | | `text`, `shipped`, `running` |
 | `script.reset` | | back to the script the applet came with |

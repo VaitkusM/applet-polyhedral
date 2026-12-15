@@ -82,3 +82,41 @@ work); a few sample cages are there because they fail, in the original as
 here — `catmark_rook_closed.obj` ("cannot find offset"), `cube-split.obj`
 (coplanar faces at a vertex: some ribbons are not finite, and their patches
 are left out).
+
+## Comparison with subdivision
+
+Section 8.4 of the paper compares the patches with the Doo–Sabin and the
+Catmull–Clark surfaces of the same cages (Fig. 19). The applet shows them in
+place of the patches (*Method* in the sidebar, or `U`), with the same shading
+and curvature maps; `polycore/include/poly/subdivide.hh` is the code.
+
+Both schemes work with the centroids of the faces, which for a concave face
+or a face with holes may lie outside the face, so such faces are first divided
+by artificial edges (Section 3 and Fig. 2 of the paper). Two of the ways
+discussed there are implemented, both between the vertices the face already
+has, so that the neighbouring faces stay as they are:
+
+- **Triangles** (Fig. 2a): the constrained Delaunay triangulation of the face.
+  Many narrow triangles and vertices of high valence.
+- **Convex polygons** (Fig. 2b, the default): those triangles, merged across
+  their common edges as long as the union is convex. The pair whose union has
+  the smallest angles where it is joined is merged first, so that parts with a
+  corner near 180° come last. The result is convex, not optimal — as the
+  paper says, an optimal division is a hard problem, and different divisions
+  give different surfaces. Switching between the two shows how much.
+
+The division by perpendiculars or shortest paths of Fig. 2c adds vertices on
+the edges, which divides the neighbouring faces in turn; it is not
+implemented. Convex faces are never divided. The artificial edges are drawn in
+red with the cage net; *Level* 0 shows the divided cage itself.
+
+The rules are the classical ones: Catmull–Clark with face points at the
+centroids, edge points at the mean of the two ends and the two face points,
+and vertex points (Q + 2R + (n − 3)S) / n; Doo–Sabin with the weights
+(n + 5) / 4n and (3 + 2 cos(2πk / n)) / 4n of the original paper. What is
+shown is the mesh after the chosen number of steps (at most six, and at most
+400 000 faces), not the limit surface; its normals and curvatures are
+estimated on the mesh, as for the patches. In one patch mode the part of the
+surface that descends from the selected face is shown — for Doo–Sabin without
+the faces that come from the edges and vertices of the cage. Subdivision needs
+only the cage, so it also works for cages the construction fails on.
